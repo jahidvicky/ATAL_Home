@@ -22,6 +22,8 @@ const getStatusText = (status) => {
             return "Pickup Scheduled";
         case "PICKED_UP":
             return "Picked Up";
+        case "DELIVERED":
+            return "Delivered";
         case "FAILED":
             return "Pickup Failed";
         case "CANCELLED":
@@ -39,6 +41,8 @@ const getStatusClass = (status) => {
             return "bg-blue-100 text-blue-700";
         case "PICKED_UP":
             return "bg-green-100 text-green-700";
+        case "DELIVERED":
+            return "bg-purple-100 text-purple-700";
         case "FAILED":
             return "bg-red-100 text-red-700";
         case "CANCELLED":
@@ -230,10 +234,25 @@ const MyDonations = () => {
                     <table className="w-full table-auto border-collapse">
                         <thead className="text-white">
                             <tr>
-                                <th className="sticky top-0 z-10 bg-black border border-gray-700 p-3 text-left">Frame Type</th>
-                                <th className="sticky top-0 z-10 bg-black border border-gray-700 p-3 text-center">Quantity</th>
-                                <th className="sticky top-0 z-10 bg-black border border-gray-700 p-3 text-center">Status</th>
-                                <th className="sticky top-0 z-10 bg-black border border-gray-700 p-3 text-center">Submitted</th>
+                                <th className="sticky top-0 z-10 bg-black border border-gray-700 p-3 text-left">
+                                    Frame Type
+                                </th>
+
+                                <th className="sticky top-0 z-10 bg-black border border-gray-700 p-3 text-center">
+                                    Quantity
+                                </th>
+
+                                <th className="sticky top-0 z-10 bg-black border border-gray-700 p-3 text-center">
+                                    Status
+                                </th>
+
+                                <th className="sticky top-0 z-10 bg-black border border-gray-700 p-3 text-center">
+                                    Submitted
+                                </th>
+
+                                <th className="sticky top-0 z-10 bg-black border border-gray-700 p-3 text-center">
+                                    Pickup Tracking
+                                </th>
                             </tr>
                         </thead>
 
@@ -258,6 +277,28 @@ const MyDonations = () => {
                                     </td>
                                     <td className="border p-3 text-center whitespace-nowrap">
                                         {new Date(donation.createdAt).toLocaleDateString()}
+                                    </td>
+
+                                    <td className="border p-3 text-center">
+                                        {donation.pickupAccessToken ? (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+
+                                                    navigate(
+                                                        `/pickup-status/${donation.pickupAccessToken}`
+                                                    );
+                                                }}
+                                                className="bg-[#f00000] text-white px-4 py-2 rounded text-sm font-medium hover:bg-red-700 transition"
+                                            >
+                                                Track Pickup
+                                            </button>
+                                        ) : (
+                                            <span className="text-gray-400 text-sm">
+                                                Not available
+                                            </span>
+                                        )}
                                     </td>
                                 </tr>
                             ))}
@@ -344,6 +385,20 @@ const MyDonations = () => {
                                 <h3 className="font-bold text-lg mb-4">
                                     Pickup Information
                                 </h3>
+
+                                {selected.pickupAccessToken && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            navigate(
+                                                `/pickup-status/${selected.pickupAccessToken}`
+                                            );
+                                        }}
+                                        className="mb-5 bg-[#f00000] text-white px-5 py-2 rounded font-medium hover:bg-red-700 transition"
+                                    >
+                                        Track Pickup Status
+                                    </button>
+                                )}
 
                                 {selected.pickupStatus === "PENDING" && (
                                     <p className="text-yellow-700">
