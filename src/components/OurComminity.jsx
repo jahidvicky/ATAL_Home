@@ -35,11 +35,25 @@ const PROVINCE_NAME_TO_CODE = {
 
 // First letter of a Canadian postal code maps to a province/territory
 const FSA_TO_PROVINCE = {
-    A: "NL", B: "NS", C: "PE", E: "NB",
-    G: "QC", H: "QC", J: "QC",
-    K: "ON", L: "ON", M: "ON", N: "ON", P: "ON",
-    R: "MB", S: "SK", T: "AB", V: "BC",
-    X: "NT", Y: "YT",
+    A: "NL",
+    B: "NS",
+    C: "PE",
+    E: "NB",
+    G: "QC",
+    H: "QC",
+    J: "QC",
+    K: "ON",
+    L: "ON",
+    M: "ON",
+    N: "ON",
+    P: "ON",
+    R: "MB",
+    S: "SK",
+    T: "AB",
+    V: "BC",
+    Y: "YT",
+    // X is intentionally omitted:
+    // it can represent Northwest Territories or Nunavut.
 };
 
 const getProvinceFromPostal = (postal = "") => {
@@ -58,6 +72,7 @@ const OurCommunity = () => {
         city: "",
         postal: "",
         province: "",
+        country: "Canada",
         frameType: "",
         frameQuantity: "",
         frameImages: [],
@@ -79,11 +94,15 @@ const OurCommunity = () => {
 
             if (!postalFormatOk) {
                 error = "Postal code must be in A1A1A1 or A1A 1A1 format";
-            } else if (formData.province) {
+            } else {
                 const postalProvince = getProvinceFromPostal(value);
                 const selectedProvince = PROVINCE_NAME_TO_CODE[formData.province];
 
-                if (postalProvince && selectedProvince && postalProvince !== selectedProvince) {
+                if (
+                    postalProvince &&
+                    selectedProvince &&
+                    postalProvince !== selectedProvince
+                ) {
                     error = `This postal code belongs to ${postalProvince}, not ${formData.province}.`;
                 }
             }
@@ -109,10 +128,71 @@ const OurCommunity = () => {
         setErrors((prev) => ({ ...prev, [field]: error || undefined }));
     };
 
-    const handleChange = (field, value) => {
-        setFormData((prev) => ({ ...prev, [field]: value }));
+
+    const handleChange = async (field, value) => {
+        if (field === "postal") {
+            const postal = value.toUpperCase();
+            const cleanPostal = postal.replace(/[\s-]/g, "");
+
+            const provinceCode = getProvinceFromPostal(postal);
+
+            const provinceName =
+                Object.keys(PROVINCE_NAME_TO_CODE).find(
+                    (name) => PROVINCE_NAME_TO_CODE[name] === provinceCode
+                ) || "";
+
+            setFormData((prev) => ({
+                ...prev,
+                postal,
+                province: provinceName || prev.province,
+                country: "Canada",
+            }));
+
+            validateField("postal", postal);
+
+            // Look up city and province only when the postal code is complete.
+            if (/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cleanPostal)) {
+                try {
+                    const response = await API.get(
+                        `/postal-code/${cleanPostal}`
+                    );
+
+                    if (response.data?.success) {
+                        const result = response.data;
+
+                        const province =
+                            Object.keys(PROVINCE_NAME_TO_CODE).find(
+                                (name) =>
+                                    PROVINCE_NAME_TO_CODE[name] === result.province
+                            ) || "";
+
+                        setFormData((prev) => ({
+                            ...prev,
+                            city: result.city || prev.city,
+                            province: province || prev.province,
+                            country: result.country || "Canada",
+                        }));
+                    }
+                } catch (error) {
+                    console.error(
+                        "Postal code lookup failed:",
+                        error.response?.data?.message || error.message
+                    );
+                }
+            }
+
+            return;
+        }
+
+        setFormData((prev) => ({
+            ...prev,
+            [field]: value,
+        }));
+
         validateField(field, value);
     };
+
+
 
     const handleFileChange = (e) => {
         let files = Array.from(e.target.files);
@@ -202,6 +282,7 @@ const OurCommunity = () => {
                 city: "",
                 postal: "",
                 province: "",
+                country: "Canada",
                 frameType: "",
                 frameQuantity: "",
                 frameImages: [],
