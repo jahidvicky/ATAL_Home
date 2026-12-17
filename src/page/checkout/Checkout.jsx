@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import { useSelector } from "react-redux";
@@ -16,6 +16,9 @@ const Checkout = () => {
   const FREE_SHIPPING_THRESHOLD = 200; // free shipping at $200 or more (keep in step with Back/utils/orderPricing.js)
   const [estimateLoading, setEstimateLoading] = useState(false);
   const [deliveryEstimate, setDeliveryEstimate] = useState(null);
+  const [estimateError, setEstimateError] = useState(false);
+  const estimateAbortRef = useRef(null); // AbortController of the request in flight
+  const estimateCacheRef = useRef({}); // postal -> { min, max } already fetched this visit
 
   const navigate = useNavigate();
   const cartItems = useSelector((state) => state.cart.items);
@@ -63,40 +66,84 @@ const Checkout = () => {
 
   const total = +(subtotal + tax + shipping).toFixed(2);
 
-  // ─── ADDED: fetch delivery estimate from new backend endpoint ─────────────
-  const fetchDeliveryEstimate = async () => {
-    const postalRegex = /^[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/;
-    if (!formData.shippingPostal || !postalRegex.test(formData.shippingPostal)) return;
+  // ─── Delivery estimate (optional, informational only) ──────────────────
+  // The estimate never affects prices or shipping charges and never blocks
+  // checkout. It runs in the background: no full-screen loader, a 9s
+  // timeout, debounced while typing, and older requests are cancelled.
+  const ESTIMATE_TIMEOUT_MS = 9000;
+  const ESTIMATE_DEBOUNCE_MS = 600;
+  const POSTAL_REGEX = /^[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/;
+
+  const cancelEstimate = () => {
+    if (estimateAbortRef.current) {
+      estimateAbortRef.current.abort();
+      estimateAbortRef.current = null;
+    }
+    setEstimateLoading(false);
+  };
+
+  const fetchDeliveryEstimate = async (postal) => {
+    const destination = postal.replace(/\s/g, "").toUpperCase();
+
+    cancelEstimate();
+
+    const cached = estimateCacheRef.current[destination];
+    if (cached) {
+      setDeliveryEstimate(cached);
+      setEstimateError(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    estimateAbortRef.current = controller;
+
+    setEstimateLoading(true);
+    setEstimateError(false);
+    setDeliveryEstimate(null);
 
     try {
-      setEstimateLoading(true);
-      setDeliveryEstimate(null);
-
-      const res = await API.post("/shipping/delivery-estimate", {
-        destination: formData.shippingPostal.replace(/\s/g, ""),
-      });
-
-      if (res.data?.success) {
-        setDeliveryEstimate({
-          min: res.data.estimatedDelivery,
-          max: res.data.estimatedDeliveryMax,
-        });
+      const res = await API.post(
+        "/shipping/delivery-estimate",
+        { destination },
+        { signal: controller.signal, timeout: ESTIMATE_TIMEOUT_MS, skipGlobalLoader: true }
+      );
+      if (controller.signal.aborted) return;
+      if (res.data?.success && res.data.estimatedDelivery) {
+        const value = { min: res.data.estimatedDelivery, max: res.data.estimatedDeliveryMax };
+        estimateCacheRef.current[destination] = value;
+        setDeliveryEstimate(value);
+      } else {
+        setEstimateError(true);
       }
     } catch (err) {
-      console.error("Delivery estimate error:", err);
+      if (controller.signal.aborted || err?.code === "ERR_CANCELED") return;
+      console.warn("Delivery estimate unavailable:", err?.response?.data?.code || err?.code || err?.message);
       setDeliveryEstimate(null);
+      setEstimateError(true);
     } finally {
-      setEstimateLoading(false);
+      // Only the latest request owns the loading flag.
+      if (estimateAbortRef.current === controller) {
+        estimateAbortRef.current = null;
+        setEstimateLoading(false);
+      }
     }
   };
-  // ──────────────────────────────────────────────────────────────────────────
 
   useEffect(() => {
-    const postalRegex = /^[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/;
-    if (!formData.shippingPostal || !postalRegex.test(formData.shippingPostal)) return;
-    const timer = setTimeout(() => fetchDeliveryEstimate(), 700);
+    const postal = formData.shippingPostal || "";
+    // A new postal code makes any request still in flight outdated.
+    cancelEstimate();
+    if (!POSTAL_REGEX.test(postal)) {
+      setEstimateError(false);
+      setDeliveryEstimate(null);
+      return;
+    }
+    const timer = setTimeout(() => fetchDeliveryEstimate(postal), ESTIMATE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [formData.shippingPostal]);
+
+  // Leaving checkout cancels any estimate still in flight.
+  useEffect(() => () => cancelEstimate(), []);
   // ──────────────────────────────────────────────────────────────────────────
 
   // Draft & autofill — UNCHANGED
@@ -148,7 +195,12 @@ const Checkout = () => {
     const cleaned = postalCode.replace(/\s/g, "");
     if (cleaned.length < 6) return;
     try {
-      const { data } = await API.post("/shipping/validate-address", { postalCode: cleaned });
+      // Background check: no full-screen loader, bounded time.
+      const { data } = await API.post(
+        "/shipping/validate-address",
+        { postalCode: cleaned },
+        { timeout: 9000, skipGlobalLoader: true }
+      );
       if (!data.valid) setPostalCodeError(data.message || "Invalid postal code");
       else setPostalCodeError("");
     } catch {
@@ -404,7 +456,6 @@ const Checkout = () => {
                 const val = e.target.value.toUpperCase();
                 handleChange("shippingPostal", val);
                 setPostalCodeError("");
-                setDeliveryEstimate(null);
                 // ────────────────────────────────────────────────────────────
               }}
               onBlur={(e) => validatePostalCode(e.target.value)}
@@ -448,10 +499,18 @@ const Checkout = () => {
                   <div>
                     <p className="font-semibold text-gray-800 text-sm">Standard Shipping</p>
 
-                    {/* loading state */}
+                    {/* loading state (inline only, never blocks the page) */}
                     {estimateLoading && (
-                      <p className="text-xs text-gray-400 animate-pulse mt-0.5">
+                      <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1.5" role="status" aria-live="polite">
+                        <span className="inline-block w-3 h-3 border-2 border-gray-300 border-t-gray-500 rounded-full animate-spin" aria-hidden="true" />
                         Calculating delivery date...
+                      </p>
+                    )}
+
+                    {/* estimate failed: checkout continues normally */}
+                    {!estimateLoading && estimateError && (
+                      <p className="text-xs text-gray-500 mt-0.5" role="status" aria-live="polite">
+                        Estimated delivery is temporarily unavailable.
                       </p>
                     )}
 
@@ -464,7 +523,7 @@ const Checkout = () => {
                     )}
 
                     {/* waiting for postal code */}
-                    {!estimateLoading && !deliveryEstimate && (
+                    {!estimateLoading && !estimateError && !deliveryEstimate && (
                       <p className="text-xs text-gray-400 mt-0.5">
                         Enter postal code to see estimated delivery
                       </p>
