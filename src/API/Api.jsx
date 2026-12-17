@@ -27,18 +27,20 @@ const API = axios.create({
 API.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
-  if (setLoadingFn) setLoadingFn(true);
+  // Background calls (e.g. the optional checkout delivery estimate) pass
+  // skipGlobalLoader: true so they never put up the full-screen overlay.
+  if (setLoadingFn && !config.skipGlobalLoader) setLoadingFn(true);
   return config;
 });
 
 //  Auto-logout on 401
 API.interceptors.response.use(
   (response) => {
-    if (setLoadingFn) setLoadingFn(false);
+    if (setLoadingFn && !response.config?.skipGlobalLoader) setLoadingFn(false);
     return response;
   },
   (error) => {
-    if (setLoadingFn) setLoadingFn(false);
+    if (setLoadingFn && !error.config?.skipGlobalLoader) setLoadingFn(false);
     // Only a signed-in session that has expired goes back to the login page.
     // A guest hitting a members-only call must not be thrown off the page.
     const sentToken = !!error.config?.headers?.Authorization;
