@@ -253,7 +253,12 @@ const PaymentForm = ({ order, finalTotal, coupon, discount, navigate }) => {
         });
       }
     } catch (err) {
-      Swal.fire("Payment Error", "Something went wrong", "error");
+      Swal.fire(
+        "Payment Error",
+        err.response?.data?.message ||
+          "Something went wrong. If you were charged, please contact us and we will sort it out.",
+        "error"
+      );
     }
 
     setIsPaying(false);

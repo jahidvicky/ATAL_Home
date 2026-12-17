@@ -11,7 +11,7 @@ export default function ShippingPolicy() {
         <section className="p-6 sm:p-8 text-gray-800 space-y-6">
           <div>
             <h2 className="text-lg font-semibold text-[#f00000]"> 1. Shipping Carriers</h2>
-            <p className="mt-2 text-sm sm:text-base">Atal Optical ships orders using trusted national and international courier partners: UPS, DHL, FedEx, and Canada Post. Carrier selection depends on destination, service level, package size, and delivery urgency.</p>
+            <p className="mt-2 text-sm sm:text-base">Atal Optical ships orders within Canada with Loomis Express. Other trusted courier partners may be used depending on destination, service level, package size, and delivery urgency.</p>
           </div>
 
           <div>
@@ -47,7 +47,7 @@ export default function ShippingPolicy() {
 
           <div>
             <h2 className="text-lg font-semibold text-[#f00000]"> 5. Shipping Fees</h2>
-            <p className="mt-2 text-sm sm:text-base">Shipping charges are calculated at checkout based on destination, package size/weight, and courier service selected. Shipping fees are non-refundable.</p>
+            <p className="mt-2 text-sm sm:text-base">Orders with a subtotal of $200 or more ship free within Canada. Orders under $200 have a flat shipping charge of $15.00. The shipping charge is shown at checkout before payment. Shipping fees are non-refundable.</p>
           </div>
 
           <div>

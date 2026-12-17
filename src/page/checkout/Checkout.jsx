@@ -13,6 +13,7 @@ const Checkout = () => {
 
   // ─── ADDED ────────────────────────────────────────────────────────────────
   const FLAT_RATE_SHIPPING = 15.00; // ← set your flat rate here
+  const FREE_SHIPPING_THRESHOLD = 200; // free shipping at $200 or more (keep in step with Back/utils/orderPricing.js)
   const [estimateLoading, setEstimateLoading] = useState(false);
   const [deliveryEstimate, setDeliveryEstimate] = useState(null);
 
@@ -58,7 +59,7 @@ const Checkout = () => {
   }
   const taxRate = taxRates[formData.shippingProvince] ?? 0.05;
   const tax = +(subtotal * taxRate).toFixed(2);
-  const shipping = subtotal > 200 ? 0 : FLAT_RATE_SHIPPING;
+  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : FLAT_RATE_SHIPPING;
 
   const total = +(subtotal + tax + shipping).toFixed(2);
 
@@ -473,7 +474,7 @@ const Checkout = () => {
 
                 {/* price */}
                 <div className="text-right">
-                  {subtotal > 200 ? (
+                  {subtotal >= FREE_SHIPPING_THRESHOLD ? (
                     <span className="text-green-600 font-bold text-sm">FREE</span>
                   ) : (
                     <span className="font-bold text-sm text-gray-800">
