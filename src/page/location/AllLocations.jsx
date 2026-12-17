@@ -21,6 +21,8 @@ const AllLocations = () => {
           data.map((loc) => ({
             title: loc.title,
             address: loc.address,
+            phone: loc.phone,
+            hours: loc.hours,
             map: getMapEmbedUrl(loc.mapQuery),
             image: resolveImgSrc(loc.image),
           }))
@@ -78,7 +80,19 @@ const AllLocations = () => {
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">
                   {loc.title}
                 </h3>
-                <p className="text-gray-600 mb-4 text-sm">{loc.address}</p>
+                <p className="text-gray-600 mb-1 text-sm">{loc.address}</p>
+                {loc.phone && (
+                  <p className="text-gray-600 mb-1 text-sm">
+                    Phone:{" "}
+                    <a href={`tel:${loc.phone.replace(/[^\d+]/g, "")}`} className="text-[#f00000]">
+                      {loc.phone}
+                    </a>
+                  </p>
+                )}
+                {loc.hours && (
+                  <p className="text-gray-600 mb-1 text-sm">Hours: {loc.hours}</p>
+                )}
+                <div className="mb-4" />
 
                 <div className="h-[330px] border border-gray-200 rounded-lg overflow-hidden shadow-sm">
                   <iframe

@@ -6,6 +6,8 @@ import Paypal from "../../assets/footer/paypal.png";
 import Visa from "../../assets/footer/visa.png";
 import { FaMapMarkerAlt } from "react-icons/fa";
 import SocialLinks from "../../page/SocialMedia/SocialLinks";
+import { useEffect, useState } from "react";
+import { CHAT_API_URL } from "../../API/Api";
 // import { useState } from "react";
 // import Chatbot from "../../components/Chatbot";
 
@@ -19,6 +21,21 @@ const PaymentCard = ({ img, alt }) => {
 
 const Footer = () => {
   // const [openChat, setOpenChat] = useState(false);
+
+  // Store locations (managed in the admin panel) with address, phone and hours.
+  const [locations, setLocations] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${CHAT_API_URL}/location`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d) setLocations(d.data || d || []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
 const openEmail = (email) => {
     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${email}`;
@@ -154,6 +171,22 @@ const openEmail = (email) => {
                   </span>
                 </NavLink>
               </div>
+
+              {Array.isArray(locations) &&
+                locations.map((loc) => (
+                  <div key={loc._id} className="mb-2 ml-5 text-xs text-gray-300 break-words min-w-0">
+                    <NavLink to="/location" className="font-semibold text-white hover:text-[#f00000]">
+                      {loc.title}
+                    </NavLink>
+                    <div>{loc.address}</div>
+                    {loc.phone && (
+                      <a href={`tel:${loc.phone.replace(/[^\d+]/g, "")}`} className="hover:text-[#f00000]">
+                        {loc.phone}
+                      </a>
+                    )}
+                    {loc.hours && <div>Hours: {loc.hours}</div>}
+                  </div>
+                ))}
             </div>
           </div>
 

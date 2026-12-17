@@ -39,7 +39,10 @@ API.interceptors.response.use(
   },
   (error) => {
     if (setLoadingFn) setLoadingFn(false);
-    if (error.response?.status === 401) {
+    // Only a signed-in session that has expired goes back to the login page.
+    // A guest hitting a members-only call must not be thrown off the page.
+    const sentToken = !!error.config?.headers?.Authorization;
+    if (error.response?.status === 401 && sentToken) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
       localStorage.removeItem("isAuthenticated");
