@@ -654,6 +654,7 @@ function Header() {
   };
 
   const getCustProfile = async () => {
+    if (!user || !localStorage.getItem("token")) return; // guests have no profile
     try {
       const response = await API.get(`/customer/${user}`);
       setCustProfile(response?.data?.data?.profileImage);
